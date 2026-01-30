@@ -1,0 +1,318 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <title>iPadOS Dynamic Profiles - Final Academic MVP</title>
+    <style>
+        :root {
+            --bg-lock: url('https://images.unsplash.com/photo-1611002214172-792c1f90b59a?q=80&w=2000');
+            --bg-personal: url('https://images.unsplash.com/photo-1493612276216-ee3925520721?q=80&w=2000');
+            --bg-student: url('https://images.unsplash.com/photo-1523240795612-9a054b0db644?q=80&w=2000');
+            --bg-ferrari: url('https://images.unsplash.com/photo-1592193660027-5831f581711b?q=80&w=2000');
+            --bg-custom: url('https://images.unsplash.com/photo-1557683316-973673baf926?q=80&w=2000');
+        }
+
+        body, html { margin: 0; padding: 0; height: 100%; background: #111; display: flex; justify-content: center; align-items: center; font-family: -apple-system, system-ui, sans-serif; overflow: hidden; }
+
+        .ipad { width: 960px; height: 640px; background: #222; border-radius: 50px; padding: 12px; border: 4px solid #333; box-shadow: 0 30px 60px rgba(0,0,0,0.8); position: relative; }
+        .screen { width: 100%; height: 100%; border-radius: 38px; position: relative; overflow: hidden; transition: 0.8s ease; background-size: cover; background-position: center; }
+
+        .toast-notification {
+            position: absolute; top: 50px; left: 50%; transform: translateX(-50%);
+            background: rgba(0, 0, 0, 0.85); color: white; padding: 12px 25px;
+            border-radius: 20px; font-size: 14px; z-index: 2000; border: 1px solid rgba(255,255,255,0.2);
+            backdrop-filter: blur(15px); display: none; animation: slideDown 0.4s ease forwards;
+        }
+        @keyframes slideDown { from { top: -60px; opacity: 0; } to { top: 50px; opacity: 1; } }
+
+        .status-bar { position: absolute; top: 0; width: 100%; height: 35px; padding: 0 40px; display: flex; justify-content: space-between; align-items: center; box-sizing: border-box; z-index: 100; background: rgba(0,0,0,0.3); backdrop-filter: blur(10px); color: white; font-size: 13px; }
+        .switch-user-btn { background: rgba(255,255,255,0.2); border: 1px solid white; border-radius: 12px; padding: 2px 8px; cursor: pointer; font-size: 11px; }
+
+        .auth-overlay { 
+            position: absolute; 
+            top: 0; left: 0; right: 0; bottom: 0; 
+            background: rgba(0,0,0,0.92); 
+            display: flex; flex-direction: column; justify-content: center; align-items: center; 
+            z-index: 2000; color: white; text-align: center;
+            border-radius: 38px;
+            transition: opacity 0.5s ease;
+        }
+        .faceid-icon { font-size: 70px; animation: pulse 1.5s infinite; margin-bottom: 20px; }
+        .pass-input { background: rgba(255,255,255,0.1); border: 1px solid white; color: white; padding: 12px; border-radius: 12px; text-align: center; font-size: 24px; width: 200px; margin-top: 20px; letter-spacing: 5px; outline: none; }
+        .lock-indicator { font-size: 24px; margin-bottom: 10px; transition: 0.5s; }
+
+        @keyframes pulse { 0% { transform: scale(1); } 50% { transform: scale(1.1); } 100% { transform: scale(1); } }
+
+        .lock-screen { background-image: var(--bg-lock); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 30px; }
+        #lock-ui { opacity: 0; transition: opacity 1s ease; }
+
+        .profile-selector { 
+            display: flex; gap: 20px; background: rgba(255,255,255,0.1); padding: 15px; 
+            border-radius: 30px; backdrop-filter: blur(20px); border: 1px solid rgba(255,255,255,0.2); 
+            max-width: 90%; overflow-x: auto; scrollbar-width: none; -ms-overflow-style: none;
+        }
+        .profile-selector::-webkit-scrollbar { display: none; }
+        .profile-btn { text-align: center; cursor: pointer; color: white; transition: 0.3s; width: 85px; flex-shrink: 0; position: relative; }
+        .profile-btn:hover { transform: translateY(-5px); }
+        .avatar { width: 65px; height: 65px; border-radius: 50%; margin: 0 auto 10px; display: flex; justify-content: center; align-items: center; font-size: 25px; border: 2px solid white; background: #555; }
+        .add-btn { background: rgba(255,255,255,0.2); border: 2px dashed white; }
+
+        .delete-p { 
+            position: absolute; top: -5px; right: 5px; 
+            background: #ff3b30; color: white; border: 1px solid white; 
+            border-radius: 50%; width: 20px; height: 20px; 
+            font-size: 12px; font-weight: bold; cursor: pointer; 
+            display: none; z-index: 10;
+        }
+        .profile-btn:hover .delete-p { display: block; }
+
+        .home-screen { display: none; padding: 60px 50px; grid-template-columns: repeat(6, 1fr); gap: 25px; align-content: start; }
+        .app-icon { display: flex; flex-direction: column; align-items: center; color: white; text-shadow: 0 1px 5px black; animation: fadeIn 0.5s ease; }
+        .icon-sq { width: 70px; height: 70px; border-radius: 16px; margin-bottom: 8px; display: flex; justify-content: center; align-items: center; font-size: 35px; box-shadow: 0 8px 15px rgba(0,0,0,0.3); }
+        .app-name { font-size: 11px; font-weight: 500; text-align: center; white-space: nowrap; }
+
+        .home-bar { position: absolute; bottom: 15px; left: 50%; transform: translateX(-50%); width: 140px; height: 5px; background: rgba(255,255,255,0.5); border-radius: 10px; cursor: pointer; z-index: 500; }
+        @keyframes fadeIn { from { opacity: 0; transform: scale(0.9); } to { opacity: 1; transform: scale(1); } }
+    </style>
+</head>
+<body>
+
+    <div class="ipad">
+        <div id="toast" class="toast-notification">🔕 התראות משאר הפרופילים הושתקו</div>
+
+        <div class="screen" id="screen-shell">
+            <div id="auth-screen" class="auth-overlay">
+                <div id="faceid-box">
+                    <div id="lock-icon" class="lock-indicator">🔒</div>
+                    <div class="faceid-icon">👤</div>
+                    <p id="auth-text">מחפש פנים...</p>
+                </div>
+                <div id="pass-box" style="display:none;">
+                    <p>הזן סיסמה:</p>
+                    <input type="password" id="pin-input" class="pass-input" maxlength="4">
+                    <p style="font-size: 12px; margin-top: 10px; opacity: 0.7;">סיסמת הדגמה: 1234</p>
+                </div>
+            </div>
+
+            <div id="main-screen" class="screen lock-screen" style="width:100%; height:100%;">
+                <div class="status-bar">
+                    <div id="st-time">12:35</div>
+                    <div id="active-user">נעול</div>
+                    <button id="internal-switch" class="switch-user-btn" style="display:none;" onclick="goBackToLock()">החלף פרופיל</button>
+                </div>
+
+                <div id="lock-ui" style="text-align:center; color:white;">
+                    <div style="font-size: 70px; font-weight: 200; margin-bottom: 10px;" id="big-time">12:35</div>
+                    <div class="profile-selector" id="profile-container">
+                        <div class="profile-btn" onclick="initiateAuth('personal', '1234')"><div class="avatar" style="background:#007AFF;">🏠</div><span>אישי</span></div>
+                        <div class="profile-btn" onclick="initiateAuth('student', '1234')"><div class="avatar" style="background:#34c759;">🎓</div><span>סטודנט</span></div>
+                        <div class="profile-btn" onclick="enterHomeScreen('guest')"><div class="avatar" style="background:#555;">🏎️</div><span>אורח</span></div>
+                        
+                        <div id="dynamic-profiles-area" style="display:contents;"></div>
+
+                        <div class="profile-btn" id="add-trigger" onclick="handleNewProfileCreation()">
+                            <div class="avatar add-btn">＋</div><span>הוסף</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div id="home-grid" class="home-screen">
+                    <div class="app-icon"><div class="icon-sq" style="background:linear-gradient(#5cf,#39f);">🌐</div><span class="app-name">Safari</span></div>
+                    <div class="app-icon"><div class="icon-sq" style="background:linear-gradient(#a2f,#62f);">🅰️</div><span class="app-name">App Store</span></div>
+                    <div class="app-icon sensitive-personal sensitive-student"><div class="icon-sq" style="background:white;">📸</div><span class="app-name">Photos</span></div>
+                    <div id="bank-app" class="app-icon sensitive-personal"><div class="icon-sq" style="background:#1d1d1f;">💰</div><span class="app-name">Bank</span></div>
+                    <div class="app-icon sensitive-student"><div class="icon-sq" style="background:#2eaadc;">📘</div><span class="app-name">Notability</span></div>
+                    <div class="app-icon sensitive-student"><div class="icon-sq" style="background:#fff; border: 2px solid #003366; color: #003366; font-weight: bold; font-size: 20px;">ONO</div><span class="app-name">Ono College</span></div>
+                    <div id="custom-app" class="app-icon" style="display:none;"><div class="icon-sq" style="background:#8e8e93;">✨</div><span class="app-name">Custom App</span></div>
+                </div>
+
+                <div class="home-bar" onclick="goBackToLock()"></div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let correctPin = '';
+        let targetMode = '';
+        let targetName = '';
+
+        function updateClock() {
+            const now = new Date();
+            const time = now.toLocaleTimeString('he-IL', {hour: '2-digit', minute:'2-digit'});
+            document.getElementById('st-time').innerText = time;
+            if(document.getElementById('big-time')) document.getElementById('big-time').innerText = time;
+        }
+        setInterval(updateClock, 1000); updateClock();
+
+        // פונקציית זיהוי פנים המציגה אי-זיהוי ולאחר מכן מעבר לבחירה
+        function initialFaceID() {
+            const authScreen = document.getElementById('auth-screen');
+            const lockIcon = document.getElementById('lock-icon');
+            const authText = document.getElementById('auth-text');
+            const lockUI = document.getElementById('lock-ui');
+
+            // איפוס מצב התחלתי
+            lockIcon.innerText = '🔒';
+            authText.innerText = 'מחפש פנים...';
+            authText.style.color = 'white';
+            lockUI.style.opacity = '0';
+            authScreen.style.display = 'flex';
+            authScreen.style.opacity = '1';
+
+            setTimeout(() => {
+                // שלב 1: הודעה שלא זוהו פנים
+                lockIcon.innerText = '🔒';
+                authText.innerText = 'לא זוהו פנים';
+                authText.style.color = '#ff3b30'; // צבע אדום
+
+                setTimeout(() => {
+                    // שלב 2: מעבר לבחירת פרופיל ידנית
+                    authText.innerText = 'עובר לבחירה ידנית...';
+                    authText.style.color = 'white';
+                    
+                    setTimeout(() => {
+                        authScreen.style.opacity = '0';
+                        setTimeout(() => {
+                            authScreen.style.display = 'none';
+                            lockUI.style.opacity = '1';
+                        }, 500);
+                    }, 1000);
+                }, 1500); 
+            }, 2000); 
+        }
+
+        function saveProfiles(profiles) { localStorage.setItem('ipad_profiles', JSON.stringify(profiles)); }
+        
+        function loadProfiles() {
+            const area = document.getElementById('dynamic-profiles-area');
+            area.innerHTML = '';
+            const profiles = JSON.parse(localStorage.getItem('ipad_profiles') || '[]');
+            profiles.forEach((p, index) => renderProfile(p.name, p.pin, index));
+        }
+
+        function handleNewProfileCreation() {
+            const name = prompt("הזן שם לפרופיל החדש:");
+            if (!name) return;
+            const pin = prompt(`הגדר סיסמה עבור "${name}"? (ריק ללא סיסמה)`);
+            const profiles = JSON.parse(localStorage.getItem('ipad_profiles') || '[]');
+            profiles.push({name, pin});
+            saveProfiles(profiles);
+            loadProfiles();
+        }
+
+        function renderProfile(name, pin, index) {
+            const area = document.getElementById('dynamic-profiles-area');
+            const newDiv = document.createElement('div');
+            newDiv.className = 'profile-btn';
+            newDiv.innerHTML = `
+                <button class="delete-p" onclick="deleteProfile(${index}, event)">✕</button>
+                <div class="avatar" style="background:linear-gradient(45deg, #f093fb 0%, #f5576c 100%);">👤</div>
+                <span>${name}</span>
+            `;
+            newDiv.onclick = pin ? () => initiateAuth('custom', pin, name) : () => enterHomeScreen('custom', name);
+            area.appendChild(newDiv);
+        }
+
+        function deleteProfile(index, event) {
+            event.stopPropagation();
+            if (confirm("האם אתה בטוח שברצונך למחוק פרופיל זה?")) {
+                const profiles = JSON.parse(localStorage.getItem('ipad_profiles') || '[]');
+                profiles.splice(index, 1);
+                saveProfiles(profiles);
+                loadProfiles();
+            }
+        }
+
+        function initiateAuth(mode, pin, name = "") {
+            targetMode = mode; targetName = name; correctPin = pin;
+            const overlay = document.getElementById('auth-screen');
+            const lockIcon = document.getElementById('lock-icon');
+            const authText = document.getElementById('auth-text');
+            
+            lockIcon.innerText = '🔒';
+            authText.innerText = 'מזהה פנים...';
+            authText.style.color = 'white';
+            overlay.style.opacity = '1';
+            overlay.style.display = 'flex';
+            document.getElementById('faceid-box').style.display = 'block';
+            document.getElementById('pass-box').style.display = 'none';
+
+            setTimeout(() => {
+                document.getElementById('faceid-box').style.display = 'none';
+                document.getElementById('pass-box').style.display = 'block';
+                document.getElementById('pin-input').value = '';
+                document.getElementById('pin-input').focus();
+            }, 1200);
+        }
+
+        document.getElementById('pin-input').addEventListener('input', function(e) {
+            if (this.value === correctPin) {
+                document.getElementById('auth-screen').style.display = 'none';
+                enterHomeScreen(targetMode, targetName);
+            }
+        });
+
+        function enterHomeScreen(mode, name = "") {
+            const screen = document.getElementById('main-screen');
+            const home = document.getElementById('home-grid');
+            const lockUI = document.getElementById('lock-ui');
+            const toast = document.getElementById('toast');
+            
+            screen.style.opacity = '0';
+
+            setTimeout(() => {
+                lockUI.style.display = 'none';
+                home.style.display = 'grid';
+                document.getElementById('internal-switch').style.display = 'block';
+                document.getElementById('active-user').innerText = name || (mode === 'personal' ? 'אישי' : (mode === 'student' ? 'סטודנט' : 'אורח'));
+
+                document.querySelectorAll('.app-icon').forEach(el => el.style.display = 'none');
+                document.querySelectorAll('.app-icon:not([class*="sensitive"])').forEach(el => el.style.display = 'flex');
+
+                if (mode === 'personal') {
+                    screen.style.backgroundImage = 'var(--bg-personal)';
+                    document.querySelectorAll('.sensitive-personal').forEach(el => el.style.display = 'flex');
+                } else if (mode === 'student') {
+                    screen.style.backgroundImage = 'var(--bg-student)';
+                    document.querySelectorAll('.sensitive-student').forEach(el => el.style.display = 'flex');
+                    document.getElementById('bank-app').style.display = 'none';
+                    toast.style.display = 'block';
+                    setTimeout(() => { toast.style.display = 'none'; }, 3000);
+                } else if (mode === 'custom') {
+                    screen.style.backgroundImage = 'var(--bg-custom)';
+                    document.getElementById('custom-app').style.display = 'flex';
+                } else {
+                    screen.style.backgroundImage = 'var(--bg-ferrari)';
+                }
+                screen.style.opacity = '1';
+            }, 400);
+        }
+
+        function goBackToLock() {
+            const authScreen = document.getElementById('auth-screen');
+            const lockUI = document.getElementById('lock-ui');
+            const homeGrid = document.getElementById('home-grid');
+            const screen = document.getElementById('main-screen');
+
+            screen.style.opacity = '0';
+            setTimeout(() => {
+                homeGrid.style.display = 'none';
+                authScreen.style.display = 'none'; // הסתרת האימות בחזרה מהירה
+                
+                lockUI.style.display = 'block';
+                lockUI.style.opacity = '1'; // הצגת הפרופילים מיד
+                
+                screen.style.backgroundImage = 'var(--bg-lock)';
+                document.getElementById('internal-switch').style.display = 'none';
+                document.getElementById('active-user').innerText = 'נעול';
+                screen.style.opacity = '1';
+            }, 400);
+        }
+
+        window.onload = () => {
+            loadProfiles();
+            initialFaceID();
+        };
+    </script>
+</body>
+</html>
